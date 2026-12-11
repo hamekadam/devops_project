@@ -145,6 +145,34 @@ services:
       - "traefik.http.routers.stirling.middlewares=https-proto@docker,authelia@docker"
       - "traefik.http.services.stirling.loadbalancer.server.port=8080"
 
+  dozzle:
+    image: amir20/dozzle:v11.3.5
+    container_name: dozzle
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Dozzle draait onder het pad /logs
+      DOZZLE_BASE: /logs
+      # login via Authelia: Dozzle leest de header Remote-User
+      DOZZLE_AUTH_PROVIDER: forward-proxy
+      DOZZLE_AUTH_LOGOUT_URL: https://hamekadam.tailc2c108.ts.net/auth/logout
+      # alleen logs lezen: containers stoppen of een shell openen kan niet
+      DOZZLE_ENABLE_ACTIONS: "false"
+      DOZZLE_ENABLE_SHELL: "false"
+      DOZZLE_NO_ANALYTICS: "true"
+    volumes:
+      # alleen lezen: Dozzle kan de logs zien, maar niets aanpassen
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dozzle.rule=PathPrefix(`/logs`)"
+      - "traefik.http.routers.dozzle.entrypoints=web"
+      - "traefik.http.routers.dozzle.middlewares=https-proto@docker,authelia@docker"
+      - "traefik.http.services.dozzle.loadbalancer.server.port=8080"
+
 networks:
   proxy:
     name: proxy
