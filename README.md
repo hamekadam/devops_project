@@ -59,4 +59,28 @@ Alle diensten zitten achter de login van Authelia.
 | /deadlines | Deadline-planner, eigen app (Python/Flask, code in `deadlines/`) |
 | /whoami | testdienst |
 
+## Backups
+
+Container `backup` (eigen image, zie `backup/`) maakt elke dag om 21u een backup met **restic**:
+
+- **Wat:** een dump van de Linkding-database (`pg_dump`), een veilige kopie van de SQLite-databases (Authelia, deadlines, Grafana), de volumes van de diensten, en de geheimen die niet in Git staan (`secrets/`, `.env`, `authelia/users.yml`). Prometheus-metingen niet: die zijn niet belangrijk genoeg.
+- **Waar:** naar twee plaatsen: lokaal (`backups/`) en buiten de laptop (Backblaze B2). Alles is versleuteld met het wachtwoord in `secrets/restic_password`.
+- **Hoe lang:** 7 dagelijkse, 4 wekelijkse en 6 maandelijkse backups.
+
+Het wachtwoord in `secrets/restic_password` moet ook **buiten de laptop** bewaard worden (wachtwoordmanager). Zonder dat wachtwoord zijn de backups onleesbaar.
+
+Handige commando's:
+
+    docker compose exec backup /scripts/backup.sh                 # nu een backup maken
+    docker compose exec backup restic -r /repo-local snapshots    # lijst van backups
+    docker compose exec backup /scripts/restore-test.sh b2        # laatste backup uit B2 terugzetten in restore-test/
+
+Linkding-database terugzetten:
+
+    docker compose stop linkding
+    docker compose exec backup /scripts/restore-linkding.sh b2
+    docker compose start linkding
+
+**Restore getest op 11/12/2026:** bladwijzer verwijderd in Linkding, database teruggezet uit Backblaze B2 met `restore-linkding.sh b2`, bladwijzer was terug.
+
 Traefik-dashboard: `http://localhost:8080/dashboard/` (alleen lokaal bereikbaar).

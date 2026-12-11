@@ -5,6 +5,7 @@ authelia/users.yml
 
 # backups en logs horen niet in de repo
 backups/
+restore-test/
 *.log
 
 # Python

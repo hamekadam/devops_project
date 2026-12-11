@@ -265,6 +265,50 @@ services:
       - "traefik.http.routers.deadlines.middlewares=https-proto@docker,authelia@docker,deadlines-strip@docker"
       - "traefik.http.services.deadlines.loadbalancer.server.port=8000"
 
+  backup:
+    # eigen image met restic, pg_dump en sqlite (zie ./backup)
+    build: ./backup
+    image: backup:local
+    container_name: backup
+    # vaste naam: restic groepeert backups per hostnaam, anders telt elke nieuwe container als een andere machine
+    hostname: backup
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: Europe/Brussels
+      # elke dag om 21u (de laptop moet dan aanstaan)
+      BACKUP_CRON: "0 21 * * *"
+      RESTIC_PASSWORD_FILE: /run/secrets/restic_password
+      RESTIC_REPO_LOCAL: /repo-local
+      # Backblaze B2 via de S3-compatibele API (aangeraden door restic)
+      RESTIC_REPO_B2: s3:https://${B2_S3_ENDPOINT}/${B2_BUCKET}/selfhosted
+      AWS_ACCESS_KEY_ID: ${B2_ACCOUNT_ID}
+      AWS_SECRET_ACCESS_KEY: ${B2_ACCOUNT_KEY}
+      LINKDING_DB_PASSWORD: ${LINKDING_DB_PASSWORD}
+    secrets:
+      - restic_password
+    volumes:
+      # de data van de diensten (SQLite heeft schrijfrechten nodig voor zijn lock-bestanden)
+      - authelia-data:/volumes/authelia
+      - deadlines-data:/volumes/deadlines
+      - grafana-data:/volumes/grafana
+      - linkding-data:/volumes/linkding:ro
+      - stirling-configs:/volumes/stirling:ro
+      # geheimen die niet in Git staan, moeten wel in de backup
+      - ./secrets:/config/secrets:ro
+      - ./.env:/config/.env:ro
+      - ./authelia/users.yml:/config/authelia-users.yml:ro
+      # lokale kopie (zet BACKUP_LOCAL_PATH in .env om bv. een USB-schijf te gebruiken)
+      - ${BACKUP_LOCAL_PATH:-./backups}:/repo-local
+      # hier komt een teruggezette backup terecht om te controleren
+      - ./restore-test:/restore
+    networks:
+      # om de Linkding-database te bereiken voor pg_dump
+      - linkding-internal
+      # om Backblaze B2 op het internet te bereiken
+      - backup-net
+
 networks:
   proxy:
     name: proxy
@@ -272,6 +316,7 @@ networks:
     internal: true
   monitoring:
     internal: true
+  backup-net:
 
 volumes:
   authelia-data:
@@ -289,3 +334,5 @@ secrets:
     file: ./secrets/authelia_session_secret
   authelia_storage_key:
     file: ./secrets/authelia_storage_key
+  restic_password:
+    file: ./secrets/restic_password
