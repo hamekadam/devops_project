@@ -121,6 +121,30 @@ services:
       retries: 5
       start_period: 10s
 
+  stirling-pdf:
+    image: stirlingtools/stirling-pdf:3.3.0-ultra-lite
+    container_name: stirling-pdf
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Stirling-PDF draait onder het pad /pdf
+      SYSTEM_ROOTURIPATH: /pdf
+      # geen eigen login: Authelia beschermt de dienst al
+      SECURITY_ENABLELOGIN: "false"
+      SYSTEM_DEFAULTLOCALE: nl-NL
+      SYSTEM_GOOGLEVISIBILITY: "false"
+    volumes:
+      - stirling-configs:/configs
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.stirling.rule=PathPrefix(`/pdf`)"
+      - "traefik.http.routers.stirling.entrypoints=web"
+      - "traefik.http.routers.stirling.middlewares=https-proto@docker,authelia@docker"
+      - "traefik.http.services.stirling.loadbalancer.server.port=8080"
+
 networks:
   proxy:
     name: proxy
@@ -131,6 +155,7 @@ volumes:
   authelia-data:
   linkding-data:
   linkding-db:
+  stirling-configs:
 
 secrets:
   authelia_jwt_secret:
