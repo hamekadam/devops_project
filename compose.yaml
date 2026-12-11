@@ -15,6 +15,8 @@ services:
       - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
     networks:
       - proxy
+      # zodat Prometheus de metingen van Traefik kan ophalen
+      - monitoring
 
   authelia:
     image: authelia/authelia:4.39
@@ -173,10 +175,81 @@ services:
       - "traefik.http.routers.dozzle.middlewares=https-proto@docker,authelia@docker"
       - "traefik.http.services.dozzle.loadbalancer.server.port=8080"
 
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # metingen 15 dagen bijhouden, zodat de schijf niet volloopt
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      # niet publiek: enkel Grafana kan Prometheus bevragen
+      - monitoring
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    container_name: node-exporter
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+    volumes:
+      # alleen lezen: node-exporter kijkt naar CPU, geheugen, ... van de machine
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: grafana
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Grafana draait onder het pad /grafana
+      GF_SERVER_ROOT_URL: https://hamekadam.tailc2c108.ts.net/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # login via Authelia: Grafana leest de header Remote-User
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: Remote-User
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://hamekadam.tailc2c108.ts.net/auth/logout
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Admin
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - proxy
+      - monitoring
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=PathPrefix(`/grafana`)"
+      - "traefik.http.routers.grafana.entrypoints=web"
+      - "traefik.http.routers.grafana.middlewares=https-proto@docker,authelia@docker"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+
 networks:
   proxy:
     name: proxy
   linkding-internal:
+    internal: true
+  monitoring:
     internal: true
 
 volumes:
@@ -184,6 +257,8 @@ volumes:
   linkding-data:
   linkding-db:
   stirling-configs:
+  prometheus-data:
+  grafana-data:
 
 secrets:
   authelia_jwt_secret:

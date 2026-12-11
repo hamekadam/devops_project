@@ -1,0 +1,19 @@
+# Prometheus haalt elke 15 seconden metingen op bij deze diensten ("scrapen")
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # Prometheus zelf
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Traefik: aantal verzoeken, statuscodes en snelheid per dienst
+  - job_name: traefik
+    static_configs:
+      - targets: ['traefik:8082']
+
+  # node-exporter: CPU, geheugen en schijf van de machine waarop Docker draait
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']

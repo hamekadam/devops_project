@@ -1,0 +1,9 @@
+# Grafana laadt automatisch alle dashboards uit deze map
+apiVersion: 1
+providers:
+  - name: selfhosted
+    folder: Selfhosted
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

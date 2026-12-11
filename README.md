@@ -55,6 +55,7 @@ Alle diensten zitten achter de login van Authelia.
 | /links/ | Linkding, bladwijzers bewaren met tags (Postgres-database op intern netwerk) |
 | /pdf | Stirling-PDF, PDF's samenvoegen, splitsen en omzetten |
 | /logs | Dozzle, logs van alle containers bekijken (alleen lezen) |
+| /grafana | Grafana, grafieken van CPU, geheugen en verkeer per dienst (gegevens uit Prometheus) |
 | /whoami | testdienst |
 
 Traefik-dashboard: `http://localhost:8080/dashboard/` (alleen lokaal bereikbaar).

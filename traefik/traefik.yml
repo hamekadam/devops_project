@@ -1,6 +1,9 @@
 entryPoints:
   web:
     address: ":80"
+  # aparte poort voor metingen, enkel bereikbaar voor Prometheus (niet gepubliceerd)
+  metrics:
+    address: ":8082"
 
 providers:
   docker:
@@ -10,6 +13,11 @@ providers:
 api:
   dashboard: true
   insecure: true
+
+# Traefik houdt bij hoeveel verzoeken elke dienst krijgt, met welke statuscode en hoe snel
+metrics:
+  prometheus:
+    entryPoint: metrics
 
 log:
   level: INFO
