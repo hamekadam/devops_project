@@ -47,17 +47,17 @@ Geheimen en wachtwoorden staan niet in Git. Op een nieuwe machine maak je ze zel
 
 ## Diensten
 
-Alle diensten zitten achter de login van Authelia.
+Alle diensten zitten achter de login van Authelia, behalve de infopagina op `/`.
 
 | Pad | Dienst |
 |---|---|
+| / | Infopagina: uitleg over de setup, met schema (zonder login) |
 | /auth | Authelia, loginpagina (single sign-on) |
 | /links/ | Linkding, bladwijzers bewaren met tags (Postgres-database op intern netwerk) |
 | /pdf | Stirling-PDF, PDF's samenvoegen, splitsen en omzetten |
 | /logs | Dozzle, logs van alle containers bekijken (alleen lezen) |
 | /grafana | Grafana, grafieken van CPU, geheugen en verkeer per dienst (gegevens uit Prometheus) |
 | /deadlines | Deadline-planner, eigen app (Python/Flask, code in `deadlines/`) |
-| /whoami | testdienst |
 
 ## CI/CD
 
