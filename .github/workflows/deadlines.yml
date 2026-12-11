@@ -1,0 +1,78 @@
+# CI/CD voor de eigen app (deadline-planner)
+# 1. test: bij elke push en pull request de tests uitvoeren
+# 2. image: enkel op main, als de tests geslaagd zijn, de Docker-image bouwen en naar ghcr.io sturen
+# De laptop haalt die image daarna zelf op (zie deployer/).
+name: deadlines
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deadlines/**'
+      - '.github/workflows/deadlines.yml'
+  pull_request:
+    paths:
+      - 'deadlines/**'
+      - '.github/workflows/deadlines.yml'
+  # manueel starten via het tabblad Actions
+  workflow_dispatch:
+
+# standaard mag het token alleen lezen
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # actions vastgepind op een commit-hash, de versie staat erachter
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Pakketten installeren
+        working-directory: deadlines
+        run: pip install -r requirements-dev.txt
+
+      - name: Tests uitvoeren
+        working-directory: deadlines
+        run: pytest -v
+
+  image:
+    needs: test
+    # nooit bij een pull request, enkel op de branch main
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # enkel deze job mag packages schrijven
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Aanmelden bij GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags bepalen
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/deadlines
+          # "main" = de versie die de laptop draait, de korte commit-hash = om terug te kunnen naar een oude versie
+          tags: |
+            type=raw,value=main
+            type=sha,prefix=,format=short
+
+      - name: Image bouwen en publiceren
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deadlines
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

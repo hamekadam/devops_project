@@ -247,7 +247,8 @@ services:
   deadlines:
     # eigen app: wordt gebouwd uit de map ./deadlines (Dockerfile)
     build: ./deadlines
-    image: deadlines:local
+    # de pipeline (.github/workflows/deadlines.yml) publiceert deze image, de deployer haalt ze op
+    image: ghcr.io/hamekadam/deadlines:main
     container_name: deadlines
     restart: unless-stopped
     security_opt:
@@ -309,6 +310,25 @@ services:
       # om Backblaze B2 op het internet te bereiken
       - backup-net
 
+  deployer:
+    # automatisch uitrollen: haalt nieuwe versies van de eigen app op (zie deployer/deploy.sh)
+    image: docker:29.10.2-cli
+    container_name: deployer
+    restart: unless-stopped
+    entrypoint: ["sh", "/project/deployer/deploy.sh"]
+    environment:
+      TZ: Europe/Brussels
+      # elke 5 minuten controleren
+      DEPLOY_INTERVAL: "300"
+    volumes:
+      # schrijfrechten op de Docker socket nodig om containers te herstarten
+      - /var/run/docker.sock:/var/run/docker.sock
+      # het project, alleen lezen, zodat docker compose de configuratie kent
+      - ./:/project:ro
+    networks:
+      # enkel internet nodig om ghcr.io te bereiken, niet publiek via Traefik
+      - deploy-net
+
 networks:
   proxy:
     name: proxy
@@ -317,6 +337,7 @@ networks:
   monitoring:
     internal: true
   backup-net:
+  deploy-net:
 
 volumes:
   authelia-data:

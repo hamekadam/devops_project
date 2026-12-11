@@ -59,6 +59,18 @@ Alle diensten zitten achter de login van Authelia.
 | /deadlines | Deadline-planner, eigen app (Python/Flask, code in `deadlines/`) |
 | /whoami | testdienst |
 
+## CI/CD
+
+Workflow `.github/workflows/deadlines.yml` (GitHub Actions) voor de eigen app:
+
+1. **test:** bij elke push en pull request die `deadlines/` wijzigt, voert GitHub de tests uit (`pytest`).
+2. **image:** enkel op `main` en enkel als de tests geslaagd zijn: de Docker-image wordt gebouwd en gepubliceerd op `ghcr.io/hamekadam/deadlines` met de tags `main` en de korte commit-hash.
+3. **uitrollen:** de container `deployer` op de laptop kijkt elke 5 minuten of er een nieuwe image met tag `main` is, en herstart de app dan met de nieuwe versie.
+
+De laptop haalt de nieuwe versie zelf op. GitHub heeft dus geen toegang tot de laptop nodig.
+
+Terug naar een oude versie: zet in `compose.yaml` bij `deadlines` de tag op de commit-hash van die versie, bv. `ghcr.io/hamekadam/deadlines:abc1234`, en doe `docker compose up -d deadlines`.
+
 ## Backups
 
 Container `backup` (eigen image, zie `backup/`) maakt elke dag om 21u een backup met **restic**:
