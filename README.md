@@ -23,7 +23,9 @@ Geheimen en wachtwoorden staan niet in Git. Op een nieuwe machine maak je ze zel
            ForEach-Object { $_ -replace '^Random Value: ','' } | Set-Content -NoNewline "secrets/$n"
        }
 
-2. Gebruikersbestand: kopieer `authelia/users.example.yml` naar `authelia/users.yml` en zet er de hash van je wachtwoord in:
+2. Wachtwoord voor de database: kopieer `.env.example` naar `.env` en vul een willekeurig wachtwoord in.
+
+3. Gebruikersbestand: kopieer `authelia/users.example.yml` naar `authelia/users.yml` en zet er de hash van je wachtwoord in:
 
        docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'JOUW_WACHTWOORD'
 
@@ -50,6 +52,7 @@ Alle diensten zitten achter de login van Authelia.
 | Pad | Dienst |
 |---|---|
 | /auth | Authelia, loginpagina (single sign-on) |
+| /links/ | Linkding, bladwijzers bewaren met tags (Postgres-database op intern netwerk) |
 | /whoami | testdienst |
 
 Traefik-dashboard: `http://localhost:8080/dashboard/` (alleen lokaal bereikbaar).

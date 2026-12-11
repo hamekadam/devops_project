@@ -64,12 +64,73 @@ services:
       # eerst https-proto, dan de login-check van Authelia
       - "traefik.http.routers.whoami.middlewares=https-proto@docker,authelia@docker"
 
+  linkding:
+    image: sissbruecker/linkding:1.47.0
+    container_name: linkding
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      linkding-db:
+        condition: service_healthy
+    environment:
+      # Linkding draait onder het pad /links/
+      LD_CONTEXT_PATH: links/
+      # login via Authelia: Linkding vertrouwt de header Remote-User
+      LD_ENABLE_AUTH_PROXY: "True"
+      LD_AUTH_PROXY_USERNAME_HEADER: HTTP_REMOTE_USER
+      LD_AUTH_PROXY_LOGOUT_URL: https://hamekadam.tailc2c108.ts.net/auth/logout
+      LD_CSRF_TRUSTED_ORIGINS: https://hamekadam.tailc2c108.ts.net
+      # database
+      LD_DB_ENGINE: postgres
+      LD_DB_HOST: linkding-db
+      LD_DB_DATABASE: linkding
+      LD_DB_USER: linkding
+      LD_DB_PASSWORD: ${LINKDING_DB_PASSWORD}
+    volumes:
+      - linkding-data:/etc/linkding/data
+    networks:
+      - proxy
+      - linkding-internal
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.linkding.rule=PathPrefix(`/links`)"
+      - "traefik.http.routers.linkding.entrypoints=web"
+      - "traefik.http.routers.linkding.middlewares=https-proto@docker,authelia@docker"
+      - "traefik.http.services.linkding.loadbalancer.server.port=9090"
+
+  linkding-db:
+    image: postgres:17-alpine
+    container_name: linkding-db
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: linkding
+      POSTGRES_USER: linkding
+      POSTGRES_PASSWORD: ${LINKDING_DB_PASSWORD}
+    volumes:
+      - linkding-db:/var/lib/postgresql/data
+    networks:
+      # alleen op het interne netwerk: Traefik en het internet kunnen er niet aan
+      - linkding-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkding -d linkding"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   proxy:
     name: proxy
+  linkding-internal:
+    internal: true
 
 volumes:
   authelia-data:
+  linkding-data:
+  linkding-db:
 
 secrets:
   authelia_jwt_secret:
