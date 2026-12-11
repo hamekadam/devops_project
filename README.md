@@ -56,6 +56,7 @@ Alle diensten zitten achter de login van Authelia.
 | /pdf | Stirling-PDF, PDF's samenvoegen, splitsen en omzetten |
 | /logs | Dozzle, logs van alle containers bekijken (alleen lezen) |
 | /grafana | Grafana, grafieken van CPU, geheugen en verkeer per dienst (gegevens uit Prometheus) |
+| /deadlines | Deadline-planner, eigen app (Python/Flask, code in `deadlines/`) |
 | /whoami | testdienst |
 
 Traefik-dashboard: `http://localhost:8080/dashboard/` (alleen lokaal bereikbaar).

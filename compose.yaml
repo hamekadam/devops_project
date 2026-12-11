@@ -244,6 +244,27 @@ services:
       - "traefik.http.routers.grafana.middlewares=https-proto@docker,authelia@docker"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
+  deadlines:
+    # eigen app: wordt gebouwd uit de map ./deadlines (Dockerfile)
+    build: ./deadlines
+    image: deadlines:local
+    container_name: deadlines
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - deadlines-data:/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.deadlines.rule=PathPrefix(`/deadlines`)"
+      - "traefik.http.routers.deadlines.entrypoints=web"
+      # /deadlines eraf halen voor de app; Traefik geeft het mee in X-Forwarded-Prefix
+      - "traefik.http.middlewares.deadlines-strip.stripprefix.prefixes=/deadlines"
+      - "traefik.http.routers.deadlines.middlewares=https-proto@docker,authelia@docker,deadlines-strip@docker"
+      - "traefik.http.services.deadlines.loadbalancer.server.port=8000"
+
 networks:
   proxy:
     name: proxy
@@ -259,6 +280,7 @@ volumes:
   stirling-configs:
   prometheus-data:
   grafana-data:
+  deadlines-data:
 
 secrets:
   authelia_jwt_secret:

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadlines</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Deadlines</h1>
+      <span class="gebruiker">ingelogd als {{ gebruiker }}</span>
+    </header>
+
+    <form class="nieuw" method="post" action="{{ url_for('toevoegen') }}">
+      <input name="vak" placeholder="Vak, bv. DevOps" maxlength="50" required>
+      <input name="titel" placeholder="Wat, bv. labo 6" maxlength="200" required>
+      <input name="datum" type="date" required>
+      <button type="submit">Toevoegen</button>
+    </form>
+
+    {% if not items %}
+      <p class="leeg">Nog geen deadlines. Voeg er hierboven een toe.</p>
+    {% endif %}
+
+    <ul class="lijst">
+      {% for item in items %}
+      <li class="{{ item.status }}">
+        <div class="info">
+          <span class="vak">{{ item.vak }}</span>
+          <span class="titel">{{ item.titel }}</span>
+          <span class="datum">{{ item.datum }} · {% if item.klaar %}klaar{% else %}{{ item.tekst }}{% endif %}</span>
+        </div>
+        <form method="post" action="{{ url_for('wissel_klaar', item_id=item.id) }}">
+          <button type="submit">{% if item.klaar %}Heropenen{% else %}Klaar{% endif %}</button>
+        </form>
+        <form method="post" action="{{ url_for('verwijderen', item_id=item.id) }}">
+          <button type="submit" class="weg" title="Verwijderen">✕</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </main>
+</body>
+</html>
