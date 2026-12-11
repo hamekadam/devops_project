@@ -1,0 +1,12 @@
+# Gebruikers voor Authelia. Dit bestand staat NIET in Git.
+# Maak een hash van je wachtwoord met:
+#   docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'JOUW_WACHTWOORD'
+# en plak de lijn na "Digest:" tussen de quotes bij password.
+
+users:
+  hamekadam:
+    displayname: 'hamekadam'
+    password: 'PLAK_HIER_DE_HASH'
+    email: 'jouw-email@voorbeeld.be'
+    groups:
+      - 'admins'

@@ -16,6 +16,41 @@ services:
     networks:
       - proxy
 
+  authelia:
+    image: authelia/authelia:4.39
+    container_name: authelia
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: Europe/Brussels
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /run/secrets/authelia_jwt_secret
+      AUTHELIA_SESSION_SECRET_FILE: /run/secrets/authelia_session_secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/authelia_storage_key
+    secrets:
+      - authelia_jwt_secret
+      - authelia_session_secret
+      - authelia_storage_key
+    volumes:
+      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - ./authelia/users.yml:/config/users.yml:ro
+      - authelia-data:/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      # de loginpagina zelf: https://.../auth
+      - "traefik.http.routers.authelia.rule=PathPrefix(`/auth`)"
+      - "traefik.http.routers.authelia.entrypoints=web"
+      - "traefik.http.routers.authelia.middlewares=https-proto@docker"
+      - "traefik.http.services.authelia.loadbalancer.server.port=9091"
+      # middleware 1: HTTPS stopt bij Tailscale, dus we zeggen aan de apps dat de bezoeker HTTPS gebruikt
+      - "traefik.http.middlewares.https-proto.headers.customrequestheaders.X-Forwarded-Proto=https"
+      # middleware 2: vraag bij elk verzoek aan Authelia of de bezoeker ingelogd is
+      - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/auth/api/authz/forward-auth"
+      - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Email,Remote-Name"
+
   whoami:
     image: traefik/whoami:v1.11
     container_name: whoami
@@ -26,7 +61,20 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.whoami.rule=PathPrefix(`/whoami`)"
       - "traefik.http.routers.whoami.entrypoints=web"
+      # eerst https-proto, dan de login-check van Authelia
+      - "traefik.http.routers.whoami.middlewares=https-proto@docker,authelia@docker"
 
 networks:
   proxy:
     name: proxy
+
+volumes:
+  authelia-data:
+
+secrets:
+  authelia_jwt_secret:
+    file: ./secrets/authelia_jwt_secret
+  authelia_session_secret:
+    file: ./secrets/authelia_session_secret
+  authelia_storage_key:
+    file: ./secrets/authelia_storage_key

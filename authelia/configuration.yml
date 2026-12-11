@@ -1,0 +1,47 @@
+# Authelia: login voor alle diensten (single sign-on)
+# Geheimen staan NIET hier, maar in ./secrets/ (via Docker secrets)
+
+server:
+  # Authelia draait onder het pad /auth, omdat Funnel maar één adres geeft
+  address: 'tcp://:9091/auth'
+
+log:
+  level: 'info'
+
+theme: 'auto'
+
+authentication_backend:
+  # wachtwoord resetten via e-mail kan niet, er is geen mailserver
+  password_reset:
+    disable: true
+  file:
+    path: '/config/users.yml'
+    password:
+      algorithm: 'argon2'
+
+access_control:
+  # alles wat niet expliciet toegelaten is, wordt geweigerd
+  default_policy: 'deny'
+  rules:
+    - domain: 'hamekadam.tailc2c108.ts.net'
+      policy: 'one_factor'
+
+session:
+  cookies:
+    - domain: 'hamekadam.tailc2c108.ts.net'
+      authelia_url: 'https://hamekadam.tailc2c108.ts.net/auth'
+
+# beveiliging tegen wachtwoorden raden: na 3 foute pogingen 10 minuten geblokkeerd
+regulation:
+  max_retries: 3
+  find_time: '2 minutes'
+  ban_time: '10 minutes'
+
+storage:
+  local:
+    path: '/data/db.sqlite3'
+
+# geen mailserver: meldingen komen in een bestand terecht
+notifier:
+  filesystem:
+    filename: '/data/notification.txt'

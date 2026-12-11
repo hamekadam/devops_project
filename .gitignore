@@ -1,5 +1,7 @@
 # geheimen, nooit in Git
 .env
+secrets/
+authelia/users.yml
 
 # backups en logs horen niet in de repo
 backups/
