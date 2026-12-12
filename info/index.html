@@ -3,27 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mijn self-hosted setup</title>
+<title>Documentatie self-hosted setup</title>
 <style>
   body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; padding: 0 15px; line-height: 1.5; }
-  h2 { margin-top: 30px; }
+  h1 { margin-top: 40px; }
+  h2 { margin-top: 30px; border-bottom: 1px solid #ccc; }
+  h3 { margin-bottom: 4px; }
   code { background: #eee; padding: 0 4px; }
+  pre { background: #eee; padding: 10px; overflow-x: auto; }
 </style>
 </head>
 <body>
-<h1>Mijn self-hosted setup</h1>
-<p>Dit is mijn project voor DevOps. Alles draait in Docker op mijn eigen laptop. Je kan het bereiken via <code>https://hamekadam.tailc2c108.ts.net</code>.</p>
+<p>Projectopdracht DevOps van Adam Akarom (2ITAI). Alles draait in Docker op mijn eigen laptop en is bereikbaar via <code>https://hamekadam.tailc2c108.ts.net</code>. De code staat op <a href="https://github.com/hamekadam/devops_project">GitHub</a>.</p>
 
-<h2>Diensten</h2>
-<p>Om de diensten te gebruiken moet je eerst inloggen. Deze pagina kan je zonder login bekijken.</p>
+<h1>Diensten</h1>
+
+<h2><a href="/deadlines">Mijn deadlines</a> (eigen app)</h2>
+<h3>algemeen doel</h3>
+<p>Een kleine webapp die ik zelf geschreven heb in Python met Flask. Je kan deadlines toevoegen met een vak, een titel en een datum. De app toont hoeveel dagen je nog hebt en geeft een kleur: rood is te laat, oranje is binnen 3 dagen, geel binnen een week en groen is nog tijd.</p>
+<h3>motivatie</h3>
+<p>Ik heb veel vakken met labo's en projecten tegelijk en verlies soms het overzicht. Ik wou één simpele lijst die ik op mijn laptop en mijn gsm kan zien. Apps zoals Todoist of Notion kunnen dit ook, maar die hebben veel meer dan ik nodig heb en mijn gegevens staan dan bij een ander bedrijf. Zelf iets maken was ook een goede manier om een eigen Docker-image te bouwen en automatisch uit te rollen.</p>
+<h3>technische opmerkingen</h3>
 <ul>
-  <li><a href="/deadlines">Mijn deadlines</a>: deze app heb ik zelf gemaakt in Python met Flask. Ik zet hier mijn deadlines per vak in. Wat dringend is, krijgt een andere kleur.</li>
-  <li><a href="/links/">Linkding</a>: hier bewaar ik handige links voor school, met tags per vak. Zo vind ik ze terug op mijn laptop en mijn gsm. Gebruikt een Postgres-database.</li>
-  <li><a href="/pdf">Stirling-PDF</a>: om PDF's samen te voegen of te splitsen, bijvoorbeeld voor mijn labo-verslagen. Zo moet ik mijn bestanden niet op een vreemde website zetten.</li>
-  <li><a href="/grafana">Grafana</a>: grafieken van mijn laptop, zoals CPU, geheugen en hoeveel verkeer er naar elke dienst gaat. Ik zie ook of alles online is.</li>
-  <li><a href="/logs">Dozzle</a>: hier zie ik de logs van al mijn containers. Handig als er iets niet werkt.</li>
-  <li><a href="/auth">Authelia</a>: de loginpagina. Ik log één keer in en kan dan aan alle diensten.</li>
+  <li>Code in de map <code>deadlines/</code>. De gegevens staan in een SQLite-bestand in het volume <code>deadlines-data</code>. Een aparte databasecontainer was niet nodig voor zo een kleine app.</li>
+  <li>De app heeft geen eigen login. Authelia stuurt de header <code>Remote-User</code> mee en de app toont alleen de deadlines van die gebruiker.</li>
+  <li>Traefik haalt <code>/deadlines</code> uit het pad met de middleware <code>deadlines-strip</code>. Flask gebruikt <code>ProxyFix</code> om toch de juiste links te maken.</li>
+  <li>De SQL-queries gebruiken parameters met <code>?</code>, zodat SQL-injectie niet kan.</li>
+  <li>De container draait als gewone gebruiker, niet als root, en heeft een healthcheck op <code>/health</code>.</li>
+  <li>Er zijn 8 tests met pytest in <code>deadlines/tests/</code>. Die worden uitgevoerd in de pipeline (zie Deployment).</li>
 </ul>
+
+<h2><a href="/links/">Linkding</a></h2>
+<h3>algemeen doel</h3>
+<p>Een app om bladwijzers op te slaan. Je kan aan elke link tags geven en later zoeken op woord of tag.</p>
+<h3>motivatie</h3>
+<p>Voor school vind ik veel handige tutorials en documentatie. Bladwijzers in Chrome zitten vast in één browser, hier vind ik alles terug op elk toestel. Ik geef tags per vak, zoals <code>devops</code> of <code>nlp</code>. Linkwarden kan meer, maar is zwaarder. Raindrop.io is een clouddienst, dan staan mijn gegevens niet bij mij. Linkding is simpel en werkt goed met de rest van mijn setup.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Dit is mijn dienst met een database: <code>linkding-db</code> met Postgres 17.</li>
+  <li>De database zit alleen op het netwerk <code>linkding-internal</code>. Dat netwerk is <code>internal: true</code>, dus zonder internet, en Traefik zit er niet op. De database is dus niet publiek.</li>
+  <li>Linkding start pas als de database gezond is (<code>depends_on</code> met <code>service_healthy</code> en een healthcheck met <code>pg_isready</code>).</li>
+  <li>Het wachtwoord van de database staat in <code>.env</code> en niet in Git.</li>
+  <li><code>LD_CONTEXT_PATH: links/</code> zodat Linkding onder het pad <code>/links/</code> werkt.</li>
+  <li><code>LD_ENABLE_AUTH_PROXY</code> zorgt dat Linkding de gebruiker uit de header <code>Remote-User</code> van Authelia haalt, zodat ik maar één keer moet inloggen.</li>
+</ul>
+
+<h2><a href="/pdf">Stirling-PDF</a></h2>
+<h3>algemeen doel</h3>
+<p>Een webapp om PDF's te bewerken: samenvoegen, splitsen, pagina's draaien of verwijderen, omzetten naar afbeeldingen en meer.</p>
+<h3>motivatie</h3>
+<p>Ik dien mijn labo-verslagen in als PDF en moet soms bestanden samenvoegen. Meestal gebruiken mensen daarvoor sites zoals iLovePDF of Smallpdf, maar dan upload je je bestanden naar een onbekende server. Met Stirling-PDF blijven mijn bestanden op mijn eigen laptop.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Ik gebruik de versie <code>ultra-lite</code>. Die is veel kleiner en gebruikt minder geheugen. Comprimeren en Word naar PDF werken daardoor niet, maar die heb ik niet nodig.</li>
+  <li><code>SYSTEM_ROOTURIPATH: /pdf</code> zodat de app onder het pad <code>/pdf</code> werkt.</li>
+  <li>De eigen login van Stirling-PDF staat uit (<code>SECURITY_ENABLELOGIN: false</code>) omdat Authelia de dienst al beschermt.</li>
+  <li>Bij het opstarten heeft de app ongeveer 20 seconden nodig. In die tijd geeft Traefik "Bad Gateway".</li>
+</ul>
+
+<h2><a href="/grafana">Grafana</a> met Prometheus en node-exporter</h2>
+<h3>algemeen doel</h3>
+<p>Prometheus haalt elke 15 seconden metingen op en bewaart die. node-exporter meet de machine (CPU, geheugen) en Traefik meet het verkeer per dienst. Grafana maakt daar grafieken van.</p>
+<h3>motivatie</h3>
+<p>Mijn laptop is ook mijn server, dus ik wil zien of hij het aankan en of alles online is. Het dashboard toont of de onderdelen draaien, het CPU- en geheugengebruik, het aantal verzoeken per dienst, de statuscodes en de snelheid. Uptime Kuma is populair voor een statuspagina, maar werkt niet goed onder een pad en dat heb ik nodig met Funnel. Prometheus en Grafana zagen we ook in de les over monitoring.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Prometheus en node-exporter zitten alleen op het interne netwerk <code>monitoring</code>. Grafana zit op <code>proxy</code> en <code>monitoring</code>. Traefik zit ook op <code>monitoring</code> zodat Prometheus zijn metingen kan ophalen.</li>
+  <li>Traefik geeft zijn metingen op een aparte poort 8082. Die poort staat niet open naar buiten.</li>
+  <li>De bron (Prometheus) en het dashboard worden automatisch geladen uit <code>grafana/provisioning/</code> en <code>grafana/dashboards/</code>. Er moet dus niets aangeklikt worden.</li>
+  <li>Grafana gebruikt de login van Authelia (<code>GF_AUTH_PROXY_ENABLED</code>), het eigen loginformulier staat uit.</li>
+  <li>Prometheus houdt 15 dagen aan metingen bij, zodat de schijf niet volloopt.</li>
+  <li>Op Windows meet node-exporter de Linux-VM van Docker Desktop. Daar draaien mijn containers in.</li>
+</ul>
+
+<h2><a href="/logs">Dozzle</a></h2>
+<h3>algemeen doel</h3>
+<p>Toont de logs van alle containers live in de browser.</p>
+<h3>motivatie</h3>
+<p>Als er iets niet werkt, wil ik snel de logs zien, ook als ik niet aan mijn laptop zit. Portainer is populairder, maar daarmee kan je containers ook stoppen en aanpassen. Dat wil ik niet via een website. Dozzle is licht en kan alleen lezen.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>De Docker socket is alleen-lezen gekoppeld.</li>
+  <li>Containers stoppen of een shell openen staat uit (<code>DOZZLE_ENABLE_ACTIONS</code> en <code>DOZZLE_ENABLE_SHELL</code> op false).</li>
+  <li><code>DOZZLE_BASE: /logs</code> voor het pad, en de login komt van Authelia (<code>forward-proxy</code>).</li>
+</ul>
+
+<h2><a href="/auth">Authelia</a></h2>
+<h3>algemeen doel</h3>
+<p>Een loginpagina voor al mijn diensten. Je logt één keer in en kan dan aan alles (single sign-on).</p>
+<h3>motivatie</h3>
+<p>Mijn diensten staan op het internet, dus ze moeten afgeschermd zijn. Ik wou niet in elke app apart inloggen. Authentik en Keycloak kunnen meer, maar zijn zwaarder en moeilijker in te stellen. Authelia is één container met één configuratiebestand en werkt goed samen met Traefik.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Traefik vraagt bij elk verzoek aan Authelia of je ingelogd bent, met de middleware <code>forwardAuth</code>. Die middleware heet <code>authelia</code> en staat op elke dienst behalve de infopagina.</li>
+  <li><code>default_policy: deny</code>: alles is verboden, tenzij een regel het toelaat. Er is één regel: op mijn adres mag je binnen met wachtwoord.</li>
+  <li>Na 3 foute wachtwoorden binnen 2 minuten word je 10 minuten geblokkeerd.</li>
+  <li>Gebruikers staan in <code>authelia/users.yml</code>, met alleen een hash van het wachtwoord. Dat bestand staat niet in Git.</li>
+  <li>Drie geheimen staan in <code>secrets/</code> en komen binnen via Docker secrets. Ze staan niet in Git.</li>
+  <li>Authelia draait onder het pad <code>/auth</code>.</li>
+</ul>
+
+<h2>Traefik</h2>
+<h3>algemeen doel</h3>
+<p>De reverse proxy. Al het verkeer komt binnen bij Traefik, en Traefik stuurt het naar de juiste container op basis van het pad.</p>
+<h3>motivatie</h3>
+<p>Traefik zagen we in de les. Het leest de labels van mijn containers, dus voor een nieuwe dienst moet ik alleen labels toevoegen in <code>compose.yaml</code>. Nginx Proxy Manager werkt met een webinterface, dan staat de configuratie niet in Git.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Poort 80 staat alleen open op <code>127.0.0.1</code>, dus alleen mijn laptop zelf kan erbij. Tailscale Funnel stuurt het verkeer van buiten naar die poort.</li>
+  <li><code>exposedByDefault: false</code>: een container is pas bereikbaar met het label <code>traefik.enable=true</code>.</li>
+  <li>De Docker socket is alleen-lezen gekoppeld.</li>
+  <li>Middleware <code>https-proto</code>: de HTTPS stopt bij Tailscale, dus Traefik ziet gewone HTTP. Deze middleware zegt aan de apps dat de bezoeker HTTPS gebruikt. Authelia werkt anders niet.</li>
+  <li>Het dashboard staat op <code>http://localhost:8080/dashboard/</code> en is alleen lokaal bereikbaar.</li>
+  <li>Ik gebruik versie 3.6, want 3.5 werkte niet met de nieuwe Docker API van Docker Desktop.</li>
+</ul>
+
+<h2>Backup</h2>
+<h3>algemeen doel</h3>
+<p>Een eigen container die elke dag om 21u een backup maakt met restic.</p>
+<h3>motivatie</h3>
+<p>Als mijn laptop crasht of gestolen wordt, wil ik mijn gegevens niet kwijt zijn. Restic versleutelt alles en slaat alleen op wat veranderd is, dus een backup is klein en snel. Borg kan niet rechtstreeks naar cloudopslag. Duplicati werkt met een webinterface, restic met een script dat in Git staat. Backblaze B2 geeft 10 GB gratis en de gegevens staan in Europa.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Eerst een dump van de Postgres-database met <code>pg_dump</code> en een veilige kopie van de SQLite-databases. Een database kopiëren terwijl ze draait kan een kapot bestand geven.</li>
+  <li>Daarna gaat alles naar twee plaatsen: lokaal in <code>backups/</code> en naar Backblaze B2 via de S3-API.</li>
+  <li>Ook <code>secrets/</code>, <code>.env</code> en <code>users.yml</code> zitten erin, omdat die niet in Git staan.</li>
+  <li>Niet in de backup: de plugins van Grafana (worden opnieuw gedownload), de metingen van Prometheus (niet belangrijk) en de code (staat in Git).</li>
+  <li>Er worden 7 dagelijkse, 4 wekelijkse en 6 maandelijkse backups bijgehouden.</li>
+  <li>De container heeft een vaste hostnaam <code>backup</code>, anders ziet restic elke nieuwe container als een andere machine.</li>
+  <li>Terugzetten is getest: ik heb een bladwijzer verwijderd in Linkding, de database teruggezet uit Backblaze met <code>restore-linkding.sh b2</code>, en de bladwijzer was terug.</li>
+</ul>
+
+<h2>Deployer</h2>
+<h3>algemeen doel</h3>
+<p>Een kleine container die elke 5 minuten kijkt of er een nieuwe versie van mijn deadline-app op GitHub staat, en die dan online zet.</p>
+<h3>motivatie</h3>
+<p>Mijn laptop zit achter mijn router, dus GitHub kan er niet bij. Een self-hosted runner van GitHub Actions op mijn laptop is gevaarlijk bij een publieke repo. Daarom haalt mijn laptop de nieuwe versie zelf op. Watchtower doet iets gelijkaardigs, maar ik wou alleen mijn eigen app automatisch updaten en zelf begrijpen hoe het werkt. Het script is maar een paar lijnen.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>Het script <code>deployer/deploy.sh</code> doet <code>docker compose pull deadlines</code> en daarna <code>docker compose up -d deadlines</code>. Die herstart de app alleen als de image veranderd is.</li>
+  <li>Deze container heeft schrijfrechten op de Docker socket nodig. Dat is een risico, daarom is hij niet bereikbaar via Traefik en zit hij op een eigen netwerk.</li>
+  <li>Het project is alleen-lezen gekoppeld, zodat docker compose de configuratie kent.</li>
+</ul>
+
+<h2>Info (deze pagina)</h2>
+<h3>algemeen doel</h3>
+<p>Een statische pagina met nginx die mijn setup uitlegt.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+  <li>De pagina staat in <code>info/index.html</code>. Nginx leest de map rechtstreeks, alleen-lezen.</li>
+  <li>De router heeft <code>PathPrefix(`/`)</code> met de laagste prioriteit, zodat alle andere paden voorgaan.</li>
+  <li>Deze pagina heeft bewust geen login, want er staan geen geheimen op.</li>
+</ul>
+
+<h1>Deployment</h1>
 
 <h2>Schema</h2>
 <svg viewBox="0 0 820 400" width="100%" font-family="Arial, sans-serif" font-size="14">
@@ -63,30 +196,47 @@
 <text x="20" y="385" font-size="12">Internet, Tailscale, Backblaze en GitHub zitten buiten mijn laptop. De rest draait in Docker op mijn laptop.</text>
 </svg>
 
-<h2>Hoe werkt het?</h2>
+<h2>Hoe is het bereikbaar?</h2>
+<p>Alles draait op mijn laptop (Windows met Docker Desktop). Ik gebruik Tailscale Funnel om het publiek te maken. Tailscale op mijn laptop maakt zelf een verbinding naar de servers van Tailscale. Bezoekers gaan naar <code>https://hamekadam.tailc2c108.ts.net</code>, Tailscale regelt het HTTPS-certificaat en stuurt het verkeer door die verbinding naar <code>127.0.0.1:80</code> op mijn laptop. Daar zit Traefik. Zo moet ik geen poort openzetten op mijn router en heb ik geen VPS of domeinnaam nodig.</p>
+<p>Funnel geeft maar één adres, daarom gebruik ik paden (<code>/links</code>, <code>/pdf</code>, ...) en geen subdomeinen. Daarom heb ik ook alleen apps gekozen die onder een pad werken.</p>
+
+<h2>Zelf opzetten</h2>
+<p>Nodig: Docker Desktop (met WSL2 op Windows), Git, een Tailscale-account en voor de backups een Backblaze B2-bucket met een sleutel.</p>
 <ol>
-  <li>Tailscale Funnel maakt mijn laptop bereikbaar via HTTPS.</li>
-  <li>Traefik kijkt naar het pad en stuurt je naar de juiste dienst.</li>
-  <li>Eerst vraagt Traefik aan Authelia of je ingelogd bent. Zo niet, dan moet je eerst inloggen.</li>
+  <li>Repo clonen:
+<pre>git clone https://github.com/hamekadam/devops_project.git
+cd devops_project</pre></li>
+  <li><code>.env.example</code> kopiëren naar <code>.env</code> en invullen: een wachtwoord voor de database en de gegevens van Backblaze.</li>
+  <li>Vier geheimen maken in de map <code>secrets/</code>: <code>authelia_jwt_secret</code>, <code>authelia_session_secret</code>, <code>authelia_storage_key</code> en <code>restic_password</code>. Elk bestand bevat een lange willekeurige tekst. Het commando staat in de README. Bewaar <code>restic_password</code> ook ergens anders, zonder dat zijn de backups onbruikbaar.</li>
+  <li><code>authelia/users.example.yml</code> kopiëren naar <code>authelia/users.yml</code> en de hash van je wachtwoord invullen:
+<pre>docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'WACHTWOORD'</pre></li>
+  <li>Op een andere machine verander je het adres <code>hamekadam.tailc2c108.ts.net</code> naar je eigen Tailscale-adres in <code>authelia/configuration.yml</code> en in <code>compose.yaml</code> (bij Linkding, Dozzle en Grafana). In <code>compose.yaml</code> verander je ook <code>ghcr.io/hamekadam/deadlines</code> naar je eigen GitHub-naam.</li>
+  <li>Alles starten:
+<pre>docker compose up -d --build</pre></li>
+  <li>Tailscale installeren, inloggen, in de beheerconsole MagicDNS en HTTPS aanzetten en daarna (PowerShell als administrator):
+<pre>tailscale funnel --bg http://127.0.0.1:80</pre>
+  De eerste keer vraagt Tailscale om Funnel toe te laten via een link.</li>
+  <li>Eerste backup maken om te testen:
+<pre>docker compose exec backup /scripts/backup.sh</pre></li>
 </ol>
+<p>Alle containers hebben <code>restart: unless-stopped</code>, dus na een herstart van de laptop komen ze vanzelf terug zodra Docker Desktop draait. Funnel blijft ook aan door <code>--bg</code>.</p>
 
-<h2>Veiligheid</h2>
+<h2>CI/CD</h2>
+<p>De workflow staat in <code>.github/workflows/deadlines.yml</code> en start bij een push naar <code>main</code> als er iets in <code>deadlines/</code> verandert. Ze kan ook manueel gestart worden.</p>
+<ol>
+  <li>Job <code>test</code>: installeert Python 3.13 en voert de tests uit met pytest. Bij een pull request stopt het hier.</li>
+  <li>Job <code>image</code>: start alleen als de tests geslaagd zijn. Ze bouwt de Docker-image en zet die op <code>ghcr.io/hamekadam/deadlines</code> met de tag <code>main</code> en de korte commit-hash. Alleen deze job mag packages schrijven.</li>
+  <li>De deployer op mijn laptop ziet binnen 5 minuten de nieuwe tag <code>main</code> en zet de nieuwe versie online.</li>
+</ol>
+<p>Alle actions zijn vastgepind op een commit-hash in plaats van een versie, omdat een tag verplaatst kan worden naar andere code. Om terug te gaan naar een oude versie zet ik in <code>compose.yaml</code> de commit-hash in plaats van <code>main</code> en doe ik <code>docker compose up -d deadlines</code>.</p>
+
+<h2>Netwerken</h2>
 <ul>
-  <li>Op mijn router staat geen poort open.</li>
-  <li>Traefik luistert alleen op mijn eigen laptop.</li>
-  <li>De database en Prometheus zitten in een apart netwerk en zijn niet bereikbaar van buiten.</li>
-  <li>Wachtwoorden staan niet op GitHub.</li>
-  <li>De versies van alle images liggen vast.</li>
+  <li><code>proxy</code>: alles wat via Traefik bereikbaar is.</li>
+  <li><code>linkding-internal</code>: Linkding, de database en de backup. Intern, zonder internet.</li>
+  <li><code>monitoring</code>: Prometheus, node-exporter, Grafana en Traefik. Intern, zonder internet.</li>
+  <li><code>backup-net</code>: zodat de backup Backblaze kan bereiken.</li>
+  <li><code>deploy-net</code>: zodat de deployer GitHub kan bereiken.</li>
 </ul>
-
-<h2>Backups</h2>
-<p>Elke dag om 21u maakt een container een backup met restic. De backup gaat naar mijn laptop en naar Backblaze B2. Alles is versleuteld.</p>
-<p>Ik heb getest of terugzetten werkt: ik heb een bladwijzer verwijderd en de backup uit Backblaze teruggezet. De bladwijzer was terug.</p>
-
-<h2>Automatisch online zetten</h2>
-<p>Als ik iets aanpas aan mijn deadline-app en het naar GitHub push, worden eerst de tests uitgevoerd. Zijn die goed, dan wordt de Docker-image gebouwd. Mijn laptop kijkt elke 5 minuten of er een nieuwe versie is en zet die dan online.</p>
-
-<h2>Code</h2>
-<p>Alle code staat op GitHub: <a href="https://github.com/hamekadam/devops_project">github.com/hamekadam/devops_project</a></p>
 </body>
 </html>

@@ -15,10 +15,10 @@ internet → Tailscale Funnel (HTTPS) → laptop → Traefik (127.0.0.1:80) → 
 
 Geheimen en wachtwoorden staan niet in Git. Op een nieuwe machine maak je ze zelf aan.
 
-1. Drie willekeurige geheimen voor Authelia, elk in een eigen bestand in `secrets/`:
+1. Vier willekeurige geheimen (Authelia en restic), elk in een eigen bestand in `secrets/`:
 
        mkdir secrets
-       foreach ($n in "authelia_jwt_secret","authelia_session_secret","authelia_storage_key") {
+       foreach ($n in "authelia_jwt_secret","authelia_session_secret","authelia_storage_key","restic_password") {
          docker run --rm authelia/authelia:4.39 authelia crypto rand --length 64 --charset alphanumeric |
            ForEach-Object { $_ -replace '^Random Value: ','' } | Set-Content -NoNewline "secrets/$n"
        }
