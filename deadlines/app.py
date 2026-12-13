@@ -1,8 +1,6 @@
-"""Deadline-planner: een eigen app voor het DevOps-project.
-
-Draait achter Traefik en Authelia. Authelia stuurt de header Remote-User mee,
-zodat de app weet wie er ingelogd is. Elke gebruiker ziet alleen zijn eigen deadlines.
-"""
+# Deadline-planner: mijn eigen app voor het DevOps-project.
+# Draait achter Traefik en Authelia. Authelia stuurt de header Remote-User mee,
+# zo weet de app wie er ingelogd is. Elke gebruiker ziet alleen zijn eigen deadlines.
 import os
 import sqlite3
 from datetime import date
@@ -13,7 +11,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from logic import status, tekst_dagen
 
 
-def create_app(db_pad: str | None = None) -> Flask:
+def create_app(db_pad=None):
     app = Flask(__name__)
     app.config["DB_PAD"] = db_pad or os.environ.get("DEADLINES_DB", "/data/deadlines.db")
 
@@ -21,7 +19,7 @@ def create_app(db_pad: str | None = None) -> Flask:
     # ProxyFix zorgt dat Flask daarmee de juiste links maakt.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-    def db() -> sqlite3.Connection:
+    def db():
         if "db" not in g:
             g.db = sqlite3.connect(app.config["DB_PAD"])
             g.db.row_factory = sqlite3.Row
@@ -46,7 +44,7 @@ def create_app(db_pad: str | None = None) -> Flask:
         )
         db().commit()
 
-    def gebruiker() -> str:
+    def gebruiker():
         # Komt van Authelia. Lokaal zonder Authelia heet de gebruiker "lokaal".
         return request.headers.get("Remote-User", "lokaal")
 
@@ -92,7 +90,7 @@ def create_app(db_pad: str | None = None) -> Flask:
         return redirect(url_for("overzicht"))
 
     @app.post("/<int:item_id>/klaar")
-    def wissel_klaar(item_id: int):
+    def wissel_klaar(item_id):
         db().execute(
             "UPDATE deadlines SET klaar = 1 - klaar WHERE id = ? AND gebruiker = ?",
             (item_id, gebruiker()),
@@ -101,7 +99,7 @@ def create_app(db_pad: str | None = None) -> Flask:
         return redirect(url_for("overzicht"))
 
     @app.post("/<int:item_id>/verwijderen")
-    def verwijderen(item_id: int):
+    def verwijderen(item_id):
         db().execute(
             "DELETE FROM deadlines WHERE id = ? AND gebruiker = ?",
             (item_id, gebruiker()),

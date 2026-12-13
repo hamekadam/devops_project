@@ -1,14 +1,12 @@
-"""Rekenwerk voor de deadline-planner, los van Flask zodat het makkelijk te testen is."""
-from datetime import date
+# Rekenwerk voor de deadline-planner, apart van Flask zodat ik het makkelijk kan testen.
 
-
-def dagen_over(deadline: date, vandaag: date) -> int:
-    """Aantal dagen tot de deadline. Negatief betekent: te laat."""
+# aantal dagen tot de deadline, negatief = te laat
+def dagen_over(deadline, vandaag):
     return (deadline - vandaag).days
 
 
-def status(deadline: date, vandaag: date, klaar: bool = False) -> str:
-    """Geeft een status terug die de pagina gebruikt voor de kleur."""
+# de status bepaalt de kleur op de pagina
+def status(deadline, vandaag, klaar=False):
     if klaar:
         return "klaar"
     dagen = dagen_over(deadline, vandaag)
@@ -21,8 +19,8 @@ def status(deadline: date, vandaag: date, klaar: bool = False) -> str:
     return "ok"
 
 
-def tekst_dagen(deadline: date, vandaag: date) -> str:
-    """Leesbare tekst zoals 'vandaag', 'morgen', 'nog 5 dagen' of '2 dagen te laat'."""
+# tekst zoals 'vandaag', 'morgen', 'nog 5 dagen' of '2 dagen te laat'
+def tekst_dagen(deadline, vandaag):
     dagen = dagen_over(deadline, vandaag)
     if dagen == 0:
         return "vandaag"
