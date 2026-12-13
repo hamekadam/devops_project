@@ -149,6 +149,8 @@
 <h2>Info (deze pagina)</h2>
 <h3>algemeen doel</h3>
 <p>Een statische pagina met nginx die mijn setup uitlegt.</p>
+<h3>motivatie</h3>
+<p>De opdracht vraagt een pagina die de setup uitlegt. Nginx is een lichte webserver die gewoon de bestanden uit een map toont, meer heb ik voor één HTML-pagina niet nodig.</p>
 <h3>technische opmerkingen</h3>
 <ul>
   <li>De pagina staat in <code>info/index.html</code>. Nginx leest de map rechtstreeks, alleen-lezen.</li>
@@ -207,7 +209,13 @@
 <pre>git clone https://github.com/hamekadam/devops_project.git
 cd devops_project</pre></li>
   <li><code>.env.example</code> kopiëren naar <code>.env</code> en invullen: een wachtwoord voor de database en de gegevens van Backblaze.</li>
-  <li>Vier geheimen maken in de map <code>secrets/</code>: <code>authelia_jwt_secret</code>, <code>authelia_session_secret</code>, <code>authelia_storage_key</code> en <code>restic_password</code>. Elk bestand bevat een lange willekeurige tekst. Het commando staat in de README. Bewaar <code>restic_password</code> ook ergens anders, zonder dat zijn de backups onbruikbaar.</li>
+  <li>Vier geheimen maken in de map <code>secrets/</code>: <code>authelia_jwt_secret</code>, <code>authelia_session_secret</code>, <code>authelia_storage_key</code> en <code>restic_password</code>. Elk bestand bevat een lange willekeurige tekst. In PowerShell:
+<pre>mkdir secrets
+foreach ($n in "authelia_jwt_secret","authelia_session_secret","authelia_storage_key","restic_password") {
+  docker run --rm authelia/authelia:4.39 authelia crypto rand --length 64 --charset alphanumeric |
+    ForEach-Object { $_ -replace '^Random Value: ','' } | Set-Content -NoNewline "secrets/$n"
+}</pre>
+  Bewaar <code>restic_password</code> ook ergens anders, zonder dat zijn de backups onbruikbaar.</li>
   <li><code>authelia/users.example.yml</code> kopiëren naar <code>authelia/users.yml</code> en de hash van je wachtwoord invullen:
 <pre>docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'WACHTWOORD'</pre></li>
   <li>Op een andere machine verander je het adres <code>hamekadam.tailc2c108.ts.net</code> naar je eigen Tailscale-adres in <code>authelia/configuration.yml</code> en in <code>compose.yaml</code> (bij Linkding, Dozzle en Grafana). In <code>compose.yaml</code> verander je ook <code>ghcr.io/hamekadam/deadlines</code> naar je eigen GitHub-naam.</li>
